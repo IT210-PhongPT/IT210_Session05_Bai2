@@ -1,0 +1,58 @@
+# BÀI 2 – PHÂN TÍCH LUỒNG INPUT/OUTPUT
+
+**Package:** `com.restaurant.bai2`
+**Endpoint:** `GET /bai2/dishes`
+
+---
+
+## 1. Cấu trúc đối tượng Dish
+
+Lớp `Dish` đặt trong package `com.restaurant.bai2.model` gồm bốn trường: `id` kiểu `Long` định danh duy nhất cho mỗi món ăn, `name` kiểu `String` lưu tên món, `price` kiểu `double` lưu đơn giá theo VNĐ, và `isAvailable` kiểu `boolean` biểu thị trạng thái còn hàng hay hết hàng.
+
+Lưu ý về getter: theo quy ước JavaBeans, trường `isAvailable` có getter là `isAvailable()`. Thymeleaf và Spring EL tự động strip tiền tố `is` nên trong template biểu thức phải viết là `${dish.available}` chứ không phải `${dish.isAvailable}`.
+
+---
+
+## 2. Luồng xử lý từ Request đến Response
+
+Khi trình duyệt gửi yêu cầu `GET /bai2/dishes`, `DispatcherServlet` tiếp nhận và tra cứu Handler Mapping để tìm method phù hợp. Method `listDishes()` trong `DishController` được ánh xạ với `@GetMapping("/dishes")` dưới `@RequestMapping("/bai2")` nên sẽ được gọi.
+
+Bên trong `listDishes()`, Controller gọi `dishService.getAll()` để lấy danh sách món ăn. `DishService` trả về một `List<Dish>` — trong dự án này dữ liệu được hard-code để minh họa, thực tế sẽ gọi xuống tầng Repository hoặc Database. Sau khi nhận được danh sách, Controller dùng Java Stream để đếm số món còn hàng và tính số món hết hàng bằng phép trừ đơn giản.
+
+Controller đưa bốn attribute vào `Model`: `dishes` là toàn bộ danh sách, `availCount` là số món còn hàng, `unavailCount` là số món hết hàng, và `pageTitle` là tiêu đề trang. Sau đó Controller return chuỗi `"bai2/dish-list"`, Thymeleaf `ViewResolver` ghép với prefix và suffix đã cấu hình trong `WebConfig` để tìm file `/WEB-INF/templates/bai2/dish-list.html`.
+
+Thymeleaf đọc file HTML, thay thế tất cả biểu thức `th:*` bằng dữ liệu thực từ Model, rồi trả về trang HTML hoàn chỉnh cho trình duyệt.
+
+---
+
+## 3. Các biểu thức Thymeleaf sử dụng và mục đích
+
+`th:text="${pageTitle}"` được dùng ở thẻ `<title>` và `<h1>` để hiển thị tiêu đề trang từ Model thay cho giá trị tĩnh trong HTML.
+
+`th:if="${dishes != null and !#lists.isEmpty(dishes)}"` kiểm tra xem danh sách có dữ liệu không trước khi render bảng. Nếu điều kiện đúng thì khối bảng thực đơn mới được đưa vào HTML output.
+
+`th:unless="${dishes != null and !#lists.isEmpty(dishes)}"` là điều kiện ngược lại, dùng để hiển thị thông báo khi danh sách rỗng hoặc null. Hai directive `th:if` và `th:unless` cùng điều kiện nhưng ngược chiều đảm bảo chỉ một trong hai khối được render tại một thời điểm.
+
+`th:each="dish, stat : ${dishes}"` lặp qua từng phần tử trong danh sách. Biến `dish` giữ đối tượng hiện tại, biến `stat` là biến trạng thái vòng lặp do Thymeleaf tự sinh ra, cung cấp các thuộc tính hữu ích như `stat.count` (số thứ tự bắt đầu từ 1), `stat.index` (chỉ số bắt đầu từ 0), `stat.first`, `stat.last`.
+
+`th:classappend="${!dish.available} ? 'unavailable' : ''"` thêm class CSS động vào thẻ `<tr>`. Khi món hết hàng, class `unavailable` được gắn vào row để đổi màu nền, giúp người dùng nhận biết nhanh bằng mắt trước khi đọc badge trạng thái.
+
+`th:if="${dish.available}"` trên thẻ `<span>` tên món chỉ render span chữ bình thường khi món còn hàng. Ngược lại `th:unless="${dish.available}"` render span có class `sold-out` khiến tên món hiển thị màu đỏ và có gạch ngang, đây là yêu cầu cốt lõi của bài.
+
+`#lists.size(dishes)` là utility method của Thymeleaf dùng để đếm kích thước danh sách, an toàn hơn `.size()` thuần Java vì không ném ngoại lệ khi collection là null.
+
+`#numbers.formatDecimal(dish.price, 0, 'COMMA', 0, 'POINT')` format số giá tiền với dấu phân cách hàng nghìn, ví dụ `85000` thành `85,000`.
+
+`#dates.format(#dates.createNow(), 'HH:mm – dd/MM/yyyy')` hiển thị thời điểm render trang, dùng làm mốc thông báo giờ cập nhật thực đơn ở footer.
+
+---
+
+## 4. Xử lý kịch bản danh sách rỗng
+
+Khi `DishService.getAll()` trả về danh sách rỗng hoặc null, điều kiện `th:if` trên khối bảng sẽ trả về false và toàn bộ bảng không được render. Đồng thời điều kiện `th:unless` trên khối empty state sẽ trở thành true, hiển thị thông báo "Hiện tại nhà hàng đang cập nhật thực đơn, vui lòng quay lại sau" đúng theo yêu cầu. Để test kịch bản này, chỉ cần đổi return trong `DishService.getAll()` thành `List.of()`.
+
+---
+
+## 5. Lý do đếm còn hàng/hết hàng ở Controller thay vì Template
+
+Thymeleaf không hỗ trợ cú pháp collection selection kiểu `dishes.?[isAvailable == true]` vì đó là Spring SpEL thuần, chỉ hoạt động trong ngữ cảnh annotation như `@Value`. Parser của Thymeleaf sẽ báo lỗi cú pháp khi gặp dấu chấm `.` trong biểu thức filter đó. Giải pháp đúng là thực hiện logic đếm bằng Java Stream trong Controller rồi truyền kết quả vào Model dưới dạng attribute đơn giản. Đây cũng là nguyên tắc thiết kế đúng: logic nghiệp vụ thuộc về Java, template chỉ có nhiệm vụ hiển thị.

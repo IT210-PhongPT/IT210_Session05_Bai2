@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${pageTitle}">Thực Đơn Nhà Hàng</title>
+    <style>
+        /* ── Reset & Base ───────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap');
+
+        :root {
+            --cream:    #fdf6ec;
+            --brown:    #3b1f0e;
+            --amber:    #c8781a;
+            --gold:     #e6a832;
+            --red:      #c0392b;
+            --green:    #1e7e4a;
+            --gray:     #7a6a5a;
+            --border:   #e8d9c4;
+            --shadow:   0 4px 24px rgba(59,31,14,.10);
+            --font-display: 'Playfair Display', Georgia, serif;
+            --font-body:    'Be Vietnam Pro', sans-serif;
+        }
+
+        body {
+            background: var(--cream);
+            font-family: var(--font-body);
+            color: var(--brown);
+            min-height: 100vh;
+        }
+
+        /* ── Header ─────────────────────────────────────────── */
+        .header {
+            background: var(--brown);
+            color: #fff;
+            padding: 2.5rem 1rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .header::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: repeating-linear-gradient(
+                    45deg,
+                    transparent,
+                    transparent 18px,
+                    rgba(255,255,255,.03) 18px,
+                    rgba(255,255,255,.03) 36px
+            );
+        }
+        .header h1 {
+            font-family: var(--font-display);
+            font-size: clamp(1.8rem, 5vw, 2.8rem);
+            letter-spacing: .04em;
+            position: relative;
+        }
+        .header .subtitle {
+            margin-top: .5rem;
+            font-size: .9rem;
+            color: var(--gold);
+            letter-spacing: .15em;
+            text-transform: uppercase;
+            position: relative;
+        }
+        .header .divider {
+            width: 60px; height: 2px;
+            background: var(--gold);
+            margin: 1rem auto 0;
+            position: relative;
+        }
+
+        /* ── Container ──────────────────────────────────────── */
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 2.5rem 1.5rem 4rem;
+        }
+
+        /* ── Stats bar ──────────────────────────────────────── */
+        .stats-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        .stat-chip {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: .35rem 1rem;
+            font-size: .8rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: .4rem;
+            box-shadow: var(--shadow);
+        }
+        .stat-chip .dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot-green  { background: var(--green); }
+        .dot-red    { background: var(--red); }
+        .dot-amber  { background: var(--amber); }
+
+        /* ── Table ──────────────────────────────────────────── */
+        .table-wrap {
+            background: #fff;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .925rem;
+        }
+        thead th {
+            background: var(--brown);
+            color: #fff;
+            padding: 1rem 1.25rem;
+            text-align: left;
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: .85rem;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+        thead th:last-child { text-align: center; }
+
+        tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background .15s;
+        }
+        tbody tr:last-child  { border-bottom: none; }
+        tbody tr:hover       { background: #fdf0e0; }
+
+        /* Row màu nhạt cho "Hết hàng" */
+        tbody tr.unavailable { background: #fff8f8; }
+        tbody tr.unavailable:hover { background: #fde8e8; }
+
+        td {
+            padding: .9rem 1.25rem;
+            vertical-align: middle;
+        }
+
+        /* Cột STT */
+        .col-stt {
+            width: 52px;
+            text-align: center;
+            font-size: .8rem;
+            color: var(--gray);
+            font-weight: 500;
+        }
+
+        /* Tên món */
+        .dish-name {
+            font-weight: 600;
+            color: var(--brown);
+        }
+        .dish-name.sold-out {
+            color: var(--red);          /* ← Đổi màu đỏ khi hết hàng */
+            text-decoration: line-through;
+            text-decoration-color: rgba(192,57,43,.45);
+        }
+
+        /* Giá */
+        .price {
+            font-weight: 600;
+            color: var(--amber);
+            white-space: nowrap;
+        }
+        .price.sold-out { color: #bbb; }
+
+        /* Badge trạng thái */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .3rem;
+            padding: .3rem .75rem;
+            border-radius: 999px;
+            font-size: .78rem;
+            font-weight: 600;
+            letter-spacing: .02em;
+        }
+        .badge-available {
+            background: #e6f7ee;
+            color: var(--green);
+            border: 1px solid #b7e4cb;
+        }
+        .badge-unavailable {
+            background: #fdecea;
+            color: var(--red);
+            border: 1px solid #f5b7b1;
+        }
+        .badge-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .badge-available   .badge-dot { background: var(--green); }
+        .badge-unavailable .badge-dot { background: var(--red); }
+
+        /* Cột badge căn giữa */
+        .col-status { text-align: center; }
+
+        /* ── Empty state ────────────────────────────────────── */
+        .empty-state {
+            background: #fff;
+            border: 1px dashed var(--border);
+            border-radius: 16px;
+            padding: 4rem 2rem;
+            text-align: center;
+            box-shadow: var(--shadow);
+        }
+        .empty-state .icon {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+        .empty-state p {
+            font-family: var(--font-display);
+            font-size: 1.15rem;
+            color: var(--gray);
+            line-height: 1.7;
+        }
+
+        /* ── Footer note ────────────────────────────────────── */
+        .footer-note {
+            margin-top: 1.5rem;
+            font-size: .8rem;
+            color: var(--gray);
+            text-align: right;
+        }
+
+        /* ── Responsive ─────────────────────────────────────── */
+        @media (max-width: 600px) {
+            .col-stt, .col-id { display: none; }
+            td, th { padding: .75rem .85rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────── -->
+<header class="header">
+    <h1 th:text="${pageTitle}">Thực Đơn Nhà Hàng</h1>
+    <p class="subtitle">Thực đơn hôm nay</p>
+    <div class="divider"></div>
+</header>
+
+<!-- ── Main content ────────────────────────────────────────── -->
+<main class="container">
+
+    <!--
+    ╔══════════════════════════════════════════════════════════╗
+    ║  KỊCH BẢN 1: Danh sách có dữ liệu                       ║
+    ║  th:if="${dishes != null and !#lists.isEmpty(dishes)}"   ║
+    ╚══════════════════════════════════════════════════════════╝
+    -->
+    <div th:if="${dishes != null and !#lists.isEmpty(dishes)}">
+
+        <!-- Stats bar: giá trị đếm được truyền từ Controller -->
+        <div class="stats-bar">
+            <span class="stat-chip">
+                <span class="dot dot-amber"></span>
+                Tổng: <strong th:text="${#lists.size(dishes)}">0</strong> món
+            </span>
+            <span class="stat-chip">
+                <span class="dot dot-green"></span>
+                Còn hàng: <strong th:text="${availCount}">0</strong>
+            </span>
+            <span class="stat-chip">
+                <span class="dot dot-red"></span>
+                Hết hàng: <strong th:text="${unavailCount}">0</strong>
+            </span>
+        </div>
+
+        <!-- Bảng thực đơn -->
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th class="col-stt">#</th>
+                    <th>Tên món ăn</th>
+                    <th>Đơn giá</th>
+                    <th class="col-status">Trạng thái</th>
+                </tr>
+                </thead>
+                <tbody>
+                <!--
+                ┌─────────────────────────────────────────────────────┐
+                │  th:each="dish, stat : ${dishes}"                   │
+                │    dish  → đối tượng Dish hiện tại                  │
+                │    stat  → biến trạng thái vòng lặp (index, count…) │
+                └─────────────────────────────────────────────────────┘
+                -->
+                <tr th:each="dish, stat : ${dishes}"
+                    th:classappend="${!dish.available} ? 'unavailable' : ''">
+
+                    <!-- STT -->
+                    <td class="col-stt" th:text="${stat.count}">1</td>
+
+                    <!-- Tên món – đổi màu đỏ + gạch ngang khi hết hàng -->
+                    <td>
+                        <!--
+                        th:if   → hiển thị tên XANH (Còn hàng)
+                        th:unless → hiển thị tên ĐỎ  (Hết hàng)
+                        -->
+                        <span class="dish-name"
+                              th:if="${dish.available}"
+                              th:text="${dish.name}">Tên món</span>
+
+                        <span class="dish-name sold-out"
+                              th:unless="${dish.available}"
+                              th:text="${dish.name}">Tên món</span>
+                    </td>
+
+                    <!-- Giá -->
+                    <td>
+                            <span class="price"
+                                  th:classappend="${!dish.available} ? 'sold-out' : ''"
+                                  th:text="${#numbers.formatDecimal(dish.price, 0, 'COMMA', 0, 'POINT') + ' đ'}">
+                                0 đ
+                            </span>
+                    </td>
+
+                    <!-- Badge trạng thái: th:if / th:unless -->
+                    <td class="col-status">
+                            <span class="badge badge-available"
+                                  th:if="${dish.available}">
+                                <span class="badge-dot"></span>
+                                Còn hàng
+                            </span>
+                        <span class="badge badge-unavailable"
+                              th:unless="${dish.available}">
+                                <span class="badge-dot"></span>
+                                Hết hàng
+                            </span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="footer-note">
+            * Giá đã bao gồm VAT. Cập nhật lúc
+            <span th:text="${#dates.format(#dates.createNow(), 'HH:mm – dd/MM/yyyy')}">--:--</span>
+        </p>
+
+    </div><!-- /th:if có dữ liệu -->
+
+    <!--
+    ╔══════════════════════════════════════════════════════════╗
+    ║  KỊCH BẢN 2: Danh sách rỗng hoặc null                   ║
+    ║  th:unless → ngược lại với th:if ở trên                 ║
+    ╚══════════════════════════════════════════════════════════╝
+    -->
+    <div class="empty-state"
+         th:unless="${dishes != null and !#lists.isEmpty(dishes)}">
+        <span class="icon">🍽️</span>
+        <p>
+            Hiện tại nhà hàng đang cập nhật thực đơn,<br/>
+            vui lòng quay lại sau.
+        </p>
+    </div>
+
+</main>
+</body>
+</html>
